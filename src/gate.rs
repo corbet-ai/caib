@@ -18,21 +18,8 @@ pub struct RunSpec<'a> {
     pub stdin_file: Option<&'a Path>,
 }
 
-/// What a finished (or killed) gate command left behind.
-#[derive(Debug, Clone)]
-pub struct RunOutcome {
-    pub code: Option<i32>,
-    pub stdout: String,
-    pub stderr: String,
-    pub timed_out: bool,
-    pub seconds: f64,
-}
-
-impl RunOutcome {
-    pub fn success(&self) -> bool {
-        !self.timed_out && self.code == Some(0)
-    }
-}
+/// What a finished (or killed) gate command left behind: `caih`'s process outcome.
+pub use caih::proc::Outcome as RunOutcome;
 
 /// Outcome of a guarded gate run.
 #[derive(Debug, Clone)]

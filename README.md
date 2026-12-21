@@ -19,9 +19,10 @@ toward crates.io); there is no binary.
 - `eval`: case preparation and grading of an admitted run — `prepare_case`,
   `stage`, `grade_outcome`, `Record`, and append-only `results.jsonl`.
 - `model`: the zone type of
-  [`caiz`](https://git.corbet.ch/corbet-ai/caiz) (`Zone`), and plain-data
-  mirrors (`OfferView`, `ErrorInfo`, …) so this crate stays free of
-  harness/catalog types; the root passes plain data across the seam.
+  [`caiz`](https://git.corbet.ch/corbet-ai/caiz) (`Zone`), the error record of
+  [`caih`](https://git.corbet.ch/corbet-ai/caih) (`ErrorInfo`, `ErrorKind`),
+  and plain-data views of an offer and of a parsed reply (`OfferView`,
+  `ParsedView`), which the root passes across.
 
 ## Layout
 
