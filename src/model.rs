@@ -9,30 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::gate::RunOutcome;
 
-/// Confidential data zone (mirror of `m/src/data.rs::Zone`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Zone {
-    Public,
-    Private,
-    Confidential,
-}
-
-impl Zone {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Zone::Public => "public",
-            Zone::Private => "private",
-            Zone::Confidential => "confidential",
-        }
-    }
-}
-
-impl fmt::Display for Zone {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
+/// The family's data confidentiality zone, owned by `caiz`.
+pub use caiz::Zone;
 
 /// How the brief is passed to a subprocess (mirror of `m/src/data.rs::BriefVia`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
