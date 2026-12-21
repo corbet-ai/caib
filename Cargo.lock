@@ -81,7 +81,7 @@ dependencies = [
 [[package]]
 name = "caih"
 version = "0.1.0"
-source = "git+https://git.corbet.ch/corbet-ai/caih.git?rev=10c6489c09e83e1d13326fe8fddb6b8b172649b1#10c6489c09e83e1d13326fe8fddb6b8b172649b1"
+source = "git+https://git.corbet.ch/corbet-ai/caih.git?rev=1025ab12a9ef0bde4738eb34a9c4938de3a147ee#1025ab12a9ef0bde4738eb34a9c4938de3a147ee"
 dependencies = [
  "anyhow",
  "libc",

@@ -10,7 +10,7 @@ repository = "https://git.corbet.ch/corbet-ai/caib.git"
 
 [workspace.dependencies]
 anyhow = "1.0.105"
-caih = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caih.git", rev = "10c6489c09e83e1d13326fe8fddb6b8b172649b1" }
+caih = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caih.git", rev = "1025ab12a9ef0bde4738eb34a9c4938de3a147ee" }
 caiz = { version = "0.1.0", git = "https://git.corbet.ch/corbet-ai/caiz.git", rev = "775a742fc4b3bc6a98c9efd991fbeb652c92d9bc" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

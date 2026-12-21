@@ -219,22 +219,11 @@ pub fn grade_outcome(
     })
 }
 
+/// Append `record` as one line of the JSON-lines file at `path`, with
+/// [`caih::append_record`]: under the writers' lock on `<path>.lock`, a half line a dead
+/// writer left moved to `<path>.torn` first, and fsynced.
 pub fn append(path: &Path, record: &Record) -> Result<()> {
-    if let Some(parent) = path.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        std::fs::create_dir_all(parent)
-            .with_context(|| format!("cannot create {}", parent.display()))?;
-    }
-    let mut f = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .with_context(|| format!("cannot open {}", path.display()))?;
-    let mut line = serde_json::to_string(record)?;
-    line.push('\n');
-    f.write_all(line.as_bytes())?;
-    Ok(())
+    caih::append_record(path, &serde_json::to_string(record)?)
 }
 
 #[cfg(test)]
@@ -386,5 +375,68 @@ mod tests {
         .unwrap();
         let o = fake_offer(vec!["true".into()], "text", vec![Zone::Public]);
         assert!(prepare_case(&o, &case, Some(5)).is_err());
+    }
+
+    fn record(case: String) -> Record {
+        Record {
+            ts: 1,
+            case,
+            bucket: "rote".into(),
+            source: "acc".into(),
+            model: "m1".into(),
+            pass: true,
+            seconds: 0.1,
+            tokens_in: None,
+            tokens_out: None,
+            tokens_cached: None,
+            detail: "d".repeat(64 * 1024),
+            error: None,
+        }
+    }
+
+    fn cases_in(path: &Path) -> Vec<String> {
+        let text = std::fs::read_to_string(path).unwrap();
+        assert!(text.ends_with('\n'));
+        text.lines()
+            .map(|line| serde_json::from_str::<Record>(line).unwrap().case)
+            .collect()
+    }
+
+    #[test]
+    fn two_writers_at_once_lose_no_line_and_leave_no_half_line() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("results.jsonl");
+        std::thread::scope(|scope| {
+            for writer in ["a", "b"] {
+                let path = &path;
+                scope.spawn(move || {
+                    for n in 0..50 {
+                        append(path, &record(format!("{writer}{n}"))).unwrap();
+                    }
+                });
+            }
+        });
+        let mut got = cases_in(&path);
+        got.sort();
+        let mut want: Vec<String> = ["a", "b"]
+            .iter()
+            .flat_map(|w| (0..50).map(move |n| format!("{w}{n}")))
+            .collect();
+        want.sort();
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn a_half_line_left_by_a_dead_writer_is_set_aside() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("results.jsonl");
+        append(&path, &record("first".into())).unwrap();
+        let mut text = std::fs::read_to_string(&path).unwrap();
+        text.push_str("{\"ts\":2,\"ca");
+        std::fs::write(&path, text).unwrap();
+        append(&path, &record("second".into())).unwrap();
+        assert_eq!(cases_in(&path), ["first", "second"]);
+        let torn = std::fs::read_to_string(dir.path().join("results.jsonl.torn")).unwrap();
+        assert!(torn.contains("{\"ts\":2,\"ca"));
     }
 }

@@ -17,7 +17,9 @@ toward crates.io); there is no binary.
 - `gate`: mechanical grading — `GateRunner` (injected process runner),
   `RunSpec` / `RunOutcome`, `grade`, `grade_command`, and answer parsing.
 - `eval`: case preparation and grading of an admitted run — `prepare_case`,
-  `stage`, `grade_outcome`, `Record`, and append-only `results.jsonl`.
+  `stage`, `grade_outcome`, `Record`, and append-only `results.jsonl`, written with
+  `caih::append_record` (writers take turns on `results.jsonl.lock`; a half line left by a
+  dead writer is moved to `results.jsonl.torn`).
 - `model`: the zone type of
   [`caiz`](https://git.corbet.ch/corbet-ai/caiz) (`Zone`), the error record of
   [`caih`](https://git.corbet.ch/corbet-ai/caih) (`ErrorInfo`, `ErrorKind`),

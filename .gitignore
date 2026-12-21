@@ -1,1 +1,3 @@
 /target
+*.jsonl.lock
+*.jsonl.torn
