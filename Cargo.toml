@@ -1,0 +1,34 @@
+[workspace]
+resolver = "3"
+exclude = ["cases"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-3.0-only WITH LGPL-3.0-linking-exception"
+repository = "https://git.corbet.ch/corbet-ai/caib.git"
+
+[workspace.dependencies]
+anyhow = "1.0.105"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tempfile = "3.27.0"
+toml = "1.2.3"
+walkdir = "3.1.1"
+
+[package]
+name = "caib"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Benchmarks: known-answer cases, mechanical gates, and eval runner"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+toml.workspace = true
+walkdir.workspace = true

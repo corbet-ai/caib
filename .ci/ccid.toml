@@ -1,0 +1,36 @@
+schema = 1
+project = "caib"
+
+[render]
+render_schema = 3
+
+# The one job below gives the verdict of every commit (schema 3 runs only verdict jobs per commit; a workflow holds verdict jobs only)
+[verdict]
+jobs = ["verify"]
+
+# Formatting, tests and Clippy with warnings denied, with the lock as committed.
+[checks.caib-rust]
+kind = "commands"
+cache_tools = [["rustc", "-vV"], ["cargo", "--version"]]
+commands = [
+  ["cargo", "fmt", "--manifest-path", "Cargo.toml", "--all", "--", "--check"],
+  ["cargo", "test", "--locked", "--manifest-path", "Cargo.toml"],
+  ["cargo", "clippy", "--all-targets", "--locked", "--manifest-path", "Cargo.toml", "--", "-D", "warnings"],
+]
+
+[jobs.verify]
+scheduler = "forgejo"
+runs_on = "linux"
+checks = ["caib-rust"]
+workflow = "ci"
+command = ["ccid:run-declared-checks"]
+
+# The release of caib is cut by cidr's release flow (.ci/release.toml; forge release only, no registry):
+# the package file of one library, built only when a release is dispatched.
+[checks.pack]
+kind = "commands"
+commands = [["bash", ".ci/release-pack.sh"]]
+# never cached: a cached check sees only its declared environment, and the release run hands over CIDR_RELEASE_*
+cache = false
+
+[publish]

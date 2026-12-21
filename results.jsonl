@@ -1,0 +1,2 @@
+{"ts":1797787141,"case":"rote-fix-duration","bucket":"rote","source":"fla","model":"auto","pass":true,"seconds":144.5,"tokens_in":732334,"tokens_out":27202,"tokens_cached":0,"detail":"exit 0"}
+{"ts":1797789427,"case":"rote-fix-duration","bucket":"rote","source":"agy","model":"gemini-4-hydrogen-high","pass":false,"seconds":6.0,"tokens_in":13532,"tokens_out":157,"tokens_cached":0,"detail":"exit 101"}

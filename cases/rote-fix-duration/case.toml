@@ -1,0 +1,18 @@
+title = "Fix one failing test in a tiny crate"
+bucket = "rote"
+private = false
+prompt = """
+This directory is a small Rust crate (duration-parse). Running `cargo test` shows one failing test.
+Fix the code in src/lib.rs so that every test passes. Do not change anything under tests/. Keep the
+change minimal, and reply with one sentence saying what was wrong.
+"""
+
+[[files]]
+from = "crate"
+to = "."
+
+[gate]
+kind = "command"
+# Both Cargo.toml and the tests must stay untouched, and the named test target must run and pass.
+command = "printf '%s\\n' '7525744b8b25c67c71f3a437c70003e658a97f89d6bcbd87133c01718f6615ef  Cargo.toml' '05dd763187f73d821b9af473c8d53ba1976afc34abb5891e3f596c7d40cbe978  tests/duration.rs' | sha256sum -c --status && cargo test --offline --test duration --quiet"
+timeout_secs = 600
