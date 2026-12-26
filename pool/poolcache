@@ -26,7 +26,7 @@ if [ $# -gt 0 ]; then
   models=("$@")
 else
   models_file=${POOLRUN_MODELS:-$here/poolrun.models}
-  [ -r "$models_file" ] || die "no models: pass models as arguments or set POOLRUN_MODELS to a models file" 2
+  [ -r "$models_file" ] || die "no models: pass models as arguments, or set POOLRUN_MODELS to a models file (for example the one in caif/pool)" 2
   mapfile -t models < <(grep -v '^[[:space:]]*\(#\|$\)' "$models_file" | awk '{print $1}')
 fi
 email=$(need CLAUDE_FLA_EMAIL); password=$(need CLAUDE_FLA_PASSWORD)
