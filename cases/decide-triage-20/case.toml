@@ -1,5 +1,5 @@
-# 20 rows of a triage table (record title -> class). The titles are invented. The class is the one a reader of the full
-# records gave; the model sees the titles only, so 14 of 20 is a real test of judgement, not of recall.
+# 20 rows of a triage table (invented record title -> class). The model sees the titles only, so
+# 14 of 20 is a real test of judgement, not of recall.
 title = "Triage: classify 20 backlog records by title"
 bucket = "decide"
 private = false

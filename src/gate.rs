@@ -305,11 +305,11 @@ mod tests {
     #[test]
     fn findings_and_answers_gates_work() {
         let f = Finding {
-            file: "host.rs".into(),
+            file: "parser.rs".into(),
             any: vec!["fails open".into()],
             label: String::new(),
         };
-        assert!(names("host.rs: ownership fails open", &f));
+        assert!(names("parser.rs: the check fails open", &f));
         let got = parse_answers("1: A\n2. b\n| 3 | C |\n");
         assert_eq!(got.get("1").map(String::as_str), Some("A"));
         assert_eq!(got.get("2").map(String::as_str), Some("B"));

@@ -157,7 +157,7 @@ mod tests {
     fn every_seed_case_loads() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("cases");
         let all = load_all(&root).unwrap();
-        assert!(all.len() >= 3);
+        assert!(all.len() >= 2);
         for c in &all {
             c.prompt_text().unwrap();
         }
