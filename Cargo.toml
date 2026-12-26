@@ -26,6 +26,8 @@ license.workspace = true
 repository.workspace = true
 description = "Benchmarks: known-answer cases, mechanical gates, and eval runner"
 publish = false
+# The probe scripts are not part of the library package.
+exclude = ["/pool"]
 
 [dependencies]
 anyhow.workspace = true

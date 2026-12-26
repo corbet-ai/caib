@@ -8,7 +8,9 @@
 mechanical gates, and the eval runner, extracted as its own library crate
 so `corbet-ai/cai` consumes it by Cargo instead of carrying it as a
 sub-crate. It ships only as a forge `.crate` package (`publish = false`
-toward crates.io); there is no binary.
+toward crates.io); there is no binary. The `pool/` folder holds the probes
+that measure a FreeLLMAPI pool under load (`poolprobe`, `poolcache`); see
+`pool/README.md`.
 
 ## API
 

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# poolprobe: measure the FreeLLMAPI pool under parallel load with tiny tool-use jobs (no Claude subscription, no secrets printed).
+# Usage: poolprobe [--jobs N] [--model ID[,ID...]] [--out FILE.jsonl] [--base URL]
+#   --jobs   N jobs started at the same moment (default 4); each job = one chat call that must answer with a tool call, then
+#            the tool result goes back and the model must answer with the sum (so a job is a real tool round trip, two requests)
+#   --model  models handed out round robin to the jobs (default: the lines of $POOLRUN_MODELS, else poolrun.models next to this script)
+#   --out    one JSON line per job (default $POOL_SCRATCH_DIR/poolprobe/<time>.jsonl)
+# Prints a summary table on stdout: jobs ok, latency of the two calls, and the latency of GET /api/ping sampled every 0.5 s
+# during the run (a stalled event loop of the pool shows there first). Exit 0 always when the probe ran; judge from the table.
+# The pool key is fetched like fla-run does and reaches poolprobe.py in its environment, never printed or written to disk.
+# Settings: FLA_BASE_URL and CLAUDE_FLA_EMAIL / CLAUDE_FLA_PASSWORD, each also as <name>_COMMAND, from the environment
+# or the settings file named by POOL_SETTINGS (default ~/.config/cai/pool.sh); POOL_SCRATCH_DIR sets the scratch root.
+set -euo pipefail
+conf=${POOL_SETTINGS:-${XDG_CONFIG_HOME:-$HOME/.config}/cai/pool.sh}
+# shellcheck source=/dev/null
+if [ -f "$conf" ]; then . "$conf"; fi
+
+die() { echo "${0##*/}: $1" >&2; exit "${2:-2}"; }
+# value VAR: the value of VAR, else the output of the command in VAR_COMMAND.
+value() {
+  local direct=$1 command=$1_COMMAND
+  if [ -n "${!direct:-}" ]; then printf '%s' "${!direct}"
+  elif [ -n "${!command:-}" ]; then bash -c "${!command}"
+  else return 1; fi
+}
+need() { value "$1" || die "neither $1 nor ${1}_COMMAND gives a value"; }
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+jobs=4; models=""; out=""; base=""; scratch=${POOL_SCRATCH_DIR:-/tmp/claude-$(id -u)}
+while [ $# -gt 0 ]; do
+  case $1 in
+    --jobs) jobs=$2; shift 2 ;; --model) models=$2; shift 2 ;; --out) out=$2; shift 2 ;; --base) base=$2; shift 2 ;;
+    *) sed -n '2,3p' "$0" >&2; exit 2 ;;
+  esac
+done
+[[ $jobs =~ ^[0-9]+$ ]] && [ "$jobs" -ge 1 ] || { echo "poolprobe: --jobs must be a positive integer" >&2; exit 2; }
+if [ -z "$models" ]; then
+  models_file=${POOLRUN_MODELS:-$here/poolrun.models}
+  [ -r "$models_file" ] || die "no models: pass --model or set POOLRUN_MODELS to a models file" 2
+  models=$(grep -v '^[[:space:]]*\(#\|$\)' "$models_file" | awk '{print $1}' | paste -sd, -)
+fi
+[ -n "$base" ] || base=$(need FLA_BASE_URL)
+[ -n "$out" ] || { mkdir -p "$scratch/poolprobe"; out=$scratch/poolprobe/$(date +%Y%m%dT%H%M%S)-$jobs.jsonl; }
+email=$(need CLAUDE_FLA_EMAIL); password=$(need CLAUDE_FLA_PASSWORD)
+token=$(FLA_E=$email FLA_P=$password python3 -I -c 'import json,os; print(json.dumps({"email":os.environ["FLA_E"],"password":os.environ["FLA_P"]}))' \
+  | curl -fs -A curl/8 -m 15 -H 'content-type: application/json' --data @- "$base/api/auth/login" \
+  | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+key=$(printf 'authorization: Bearer %s\n' "$token" | curl -fs -A curl/8 -m 15 -H @- "$base/api/settings/api-key" \
+  | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["apiKey"])')
+unset token email password
+# The variables the credentials came from do not reach the probe worker.
+unset CLAUDE_FLA_EMAIL CLAUDE_FLA_PASSWORD CLAUDE_FLA_EMAIL_COMMAND CLAUDE_FLA_PASSWORD_COMMAND
+POOLPROBE_KEY=$key python3 -I "$here/poolprobe.py" "$base" "$jobs" "$models" "$out"

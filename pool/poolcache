@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# poolcache: does a pool model's provider cache a repeated prompt prefix, and does the pool report it?
+# Usage: poolcache [MODEL ...]      (default: the models of $POOLRUN_MODELS, else poolrun.models next to this script)
+# For each model: two identical chat calls through the pool's OpenAI-compatible route with a synthetic prefix of about 5,000 tokens
+# (a fresh random marker first, so the first call is cold), then one line: model, prompt tokens, cached tokens of call 2, share.
+# Costs two free calls per model; sends nothing private (the prefix is generated here). The pool key is fetched like fla-run does and lives only in
+# this process. The pool's Anthropic route (/v1/messages, the one Claude Code uses) drops the cache fields; this route keeps them, which is why the
+# probe uses it. "cached=n/a" means the provider reports no cache field at all; "rate-limited" means call 2 was refused.
+set -euo pipefail
+conf=${POOL_SETTINGS:-${XDG_CONFIG_HOME:-$HOME/.config}/cai/pool.sh}
+# shellcheck source=/dev/null
+if [ -f "$conf" ]; then . "$conf"; fi
+
+die() { echo "${0##*/}: $1" >&2; exit "${2:-2}"; }
+# value VAR: the value of VAR, else the output of the command in VAR_COMMAND.
+value() {
+  local direct=$1 command=$1_COMMAND
+  if [ -n "${!direct:-}" ]; then printf '%s' "${!direct}"
+  elif [ -n "${!command:-}" ]; then bash -c "${!command}"
+  else return 1; fi
+}
+need() { value "$1" || die "neither $1 nor ${1}_COMMAND gives a value"; }
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+base=$(need FLA_BASE_URL)
+if [ $# -gt 0 ]; then
+  models=("$@")
+else
+  models_file=${POOLRUN_MODELS:-$here/poolrun.models}
+  [ -r "$models_file" ] || die "no models: pass models as arguments or set POOLRUN_MODELS to a models file" 2
+  mapfile -t models < <(grep -v '^[[:space:]]*\(#\|$\)' "$models_file" | awk '{print $1}')
+fi
+email=$(need CLAUDE_FLA_EMAIL); password=$(need CLAUDE_FLA_PASSWORD)
+token=$(FLA_E=$email FLA_P=$password python3 -I -c 'import json,os; print(json.dumps({"email":os.environ["FLA_E"],"password":os.environ["FLA_P"]}))' \
+  | curl -fs -m 15 -H 'content-type: application/json' --data @- "$base/api/auth/login" \
+  | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+key=$(printf 'authorization: Bearer %s\n' "$token" | curl -fs -m 15 -H @- "$base/api/settings/api-key" \
+  | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["apiKey"])')
+unset email password token
+# The variables the credentials came from do not reach the probe worker.
+unset CLAUDE_FLA_EMAIL CLAUDE_FLA_PASSWORD CLAUDE_FLA_EMAIL_COMMAND CLAUDE_FLA_PASSWORD_COMMAND
+for m in "${models[@]}"; do
+  POOLCACHE_KEY=$key python3 -I - "$m" "$base" <<'PY'
+import json, os, secrets, subprocess, sys, time
+model, base = sys.argv[1], sys.argv[2]
+hdr = "authorization: Bearer %s\ncontent-type: application/json\n" % os.environ["POOLCACHE_KEY"]
+prefix = f"Synthetic caching probe {secrets.token_hex(6)}. Reference list: " + " ".join(f"item{i} alpha beta gamma delta" for i in range(900))
+body = json.dumps({"model": model, "max_tokens": 16, "messages": [{"role": "system", "content": prefix}, {"role": "user", "content": "Reply with the single word ok."}]})
+res = []
+for _ in (1, 2):
+    r = subprocess.run(["curl", "-s", "-m", "90", "-H", "@-", "--data", body, f"{base}/v1/chat/completions"], input=hdr, capture_output=True, text=True)
+    try:
+        d = json.loads(r.stdout)
+    except ValueError:
+        res.append(None); continue
+    u = d.get("usage") or {}
+    res.append((u.get("prompt_tokens"), (u.get("prompt_tokens_details") or {}).get("cached_tokens", u.get("prompt_cache_hit_tokens")), d.get("model")))
+    time.sleep(4)
+if res[1] is None or res[1][0] is None:
+    print(f"{model}: rate-limited or no answer on call 2")
+else:
+    pt, ct, served = res[1]
+    share = f"{ct / pt:.1%}" if ct is not None and pt else "n/a"
+    print(f"{model}: served_by={served} prompt_tokens={pt} cached={ct if ct is not None else 'n/a'} share={share}")
+PY
+done
