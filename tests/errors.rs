@@ -14,8 +14,7 @@ fn a_record_holds_caihs_error_type() {
 #[test]
 fn a_record_with_a_refusal_or_a_later_kind_is_read() {
     for (name, read, written) in [
-        // `caih` writes a refusal under the old name until every reader knows the new one.
-        ("unsupported", "unsupported", "harness_error"),
+        ("unsupported", "unsupported", "unsupported"),
         ("a_later_kind", "other", "a_later_kind"),
     ] {
         let line = format!(
