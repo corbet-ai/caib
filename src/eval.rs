@@ -8,9 +8,10 @@
 //! - Errors are structured `ErrorInfo` enums only (no free text, no raw stderr, no response text).
 //! - `pass` is true ONLY when the gate passes AND exit code == 0 AND no timeout AND no harness error.
 
-use std::io::Write;
+use std::ffi::OsString;
+use std::io::{ErrorKind, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
@@ -110,7 +111,87 @@ pub fn stage(spec: &FileSpec, case_dir: &Path, scratch: &Path) -> Result<()> {
             std::fs::copy(entry.path(), &dest)?;
         }
     }
+    links_stay_inside(scratch)
+}
+
+/// Refuse a link that leaves the scratch directory or loops. Targets that do not exist yet
+/// stay allowed as long as they resolve strictly inside `scratch` (later `[[files]]` entries
+/// may provide them, and `filter_entry` strips `target`/`node_modules`).
+fn links_stay_inside(scratch: &Path) -> Result<()> {
+    let root = scratch.canonicalize()?;
+    for entry in WalkDir::new(&root) {
+        let entry = entry?;
+        if entry.path_is_symlink() && !link_stays_inside(&root, entry.path())? {
+            bail!(
+                "case material links outside the scratch directory: {}",
+                entry.path().strip_prefix(&root)?.display()
+            );
+        }
+    }
     Ok(())
+}
+
+enum Step {
+    Parent,
+    Name(OsString),
+}
+
+fn push_relative(stack: &mut Vec<Step>, path: &Path) -> bool {
+    let mut parts = Vec::new();
+    for comp in path.components() {
+        match comp {
+            Component::Prefix(_) | Component::RootDir => return false,
+            Component::CurDir => {}
+            Component::ParentDir => parts.push(Step::Parent),
+            Component::Normal(name) => parts.push(Step::Name(name.to_os_string())),
+        }
+    }
+    stack.extend(parts.into_iter().rev());
+    true
+}
+
+fn link_stays_inside(root: &Path, link: &Path) -> Result<bool> {
+    let mut stack = Vec::new();
+    if !push_relative(&mut stack, link.strip_prefix(root)?) {
+        return Ok(false);
+    }
+    let mut cur: Vec<OsString> = Vec::new();
+    let mut hops = 0;
+    while let Some(step) = stack.pop() {
+        match step {
+            Step::Parent => {
+                if cur.pop().is_none() {
+                    return Ok(false);
+                }
+            }
+            Step::Name(name) => {
+                cur.push(name);
+                let mut disk = root.to_path_buf();
+                disk.extend(&cur);
+                match std::fs::read_link(&disk) {
+                    Ok(target) => {
+                        hops += 1;
+                        if hops > 40 {
+                            return Ok(false);
+                        }
+                        cur.pop();
+                        if !push_relative(&mut stack, &target) {
+                            return Ok(false);
+                        }
+                    }
+                    Err(err)
+                        if matches!(
+                            err.kind(),
+                            ErrorKind::InvalidInput
+                                | ErrorKind::NotFound
+                                | ErrorKind::NotADirectory
+                        ) => {}
+                    Err(err) => return Err(err.into()),
+                }
+            }
+        }
+    }
+    Ok(true)
 }
 
 /// Validated, staged benchmark case ready for admitted harness execution.
@@ -362,6 +443,141 @@ mod tests {
         let json3 = serde_json::to_string(&r3).unwrap();
         assert!(!json3.contains("SECRET_BRIEF_999"));
         assert!(!json3.contains("dXNlcjpwYXNz"));
+    }
+
+    #[test]
+    fn a_link_out_of_the_case_material_is_refused_and_one_inside_is_kept() {
+        let case = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let spec = |from: &str| FileSpec {
+            from: from.into(),
+            to: ".".into(),
+        };
+        let link = |dir: &str, target: &Path, name: &str| {
+            let dir = case.path().join(dir);
+            std::fs::create_dir_all(dir.join("sub")).unwrap();
+            std::os::unix::fs::symlink(target, dir.join(name)).unwrap();
+        };
+        link("good", Path::new("sub"), "alias");
+        let scratch = tempfile::tempdir().unwrap();
+        stage(&spec("good"), case.path(), scratch.path()).unwrap();
+        assert!(scratch.path().join("alias").is_dir());
+
+        link("absolute", outside.path(), "out");
+        link("escaping_dangling", Path::new("../missing"), "out");
+        link("climbing", Path::new("sub/../.."), "out");
+        let chain = case.path().join("chained_escape");
+        std::fs::create_dir_all(&chain).unwrap();
+        std::os::unix::fs::symlink(Path::new(".."), chain.join("sub")).unwrap();
+        std::os::unix::fs::symlink(Path::new("sub/x"), chain.join("out")).unwrap();
+        let looped = case.path().join("loop");
+        std::fs::create_dir_all(&looped).unwrap();
+        std::os::unix::fs::symlink(Path::new("b"), looped.join("a")).unwrap();
+        std::os::unix::fs::symlink(Path::new("a"), looped.join("b")).unwrap();
+        for bad in [
+            "absolute",
+            "escaping_dangling",
+            "climbing",
+            "chained_escape",
+            "loop",
+        ] {
+            let scratch = tempfile::tempdir().unwrap();
+            assert!(
+                stage(&spec(bad), case.path(), scratch.path()).is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn cross_entry_and_stripped_dir_relative_links_succeed() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("app")).unwrap();
+        std::fs::create_dir_all(dir.path().join("shared")).unwrap();
+        std::fs::write(dir.path().join("shared/cfg.toml"), "ok = true\n").unwrap();
+        std::fs::write(dir.path().join("shared/b"), "b").unwrap();
+        std::fs::write(dir.path().join("app/a"), "a").unwrap();
+        std::os::unix::fs::symlink("../shared/cfg.toml", dir.path().join("app/cfg")).unwrap();
+        std::os::unix::fs::symlink("../shared/b", dir.path().join("app/to_b")).unwrap();
+        std::os::unix::fs::symlink("../app/a", dir.path().join("shared/to_a")).unwrap();
+
+        let case = Case::parse(
+            "multi",
+            dir.path(),
+            "bucket = \"rote\"\nprivate = false\nprompt = \"hi\"\n\
+             [[files]]\nfrom = \"app\"\nto = \"app\"\n\
+             [[files]]\nfrom = \"shared\"\nto = \"shared\"\n\
+             [gate]\nkind = \"command\"\ncommand = \"true\"\n",
+        )
+        .unwrap();
+        let offer = fake_offer(vec!["true".into()], "text", vec![Zone::Public]);
+        let prepared = prepare_case(&offer, &case, Some(5)).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(prepared.scratch_path().join("app/cfg")).unwrap(),
+            "ok = true\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(prepared.scratch_path().join("app/to_b")).unwrap(),
+            "b"
+        );
+        assert_eq!(
+            std::fs::read_to_string(prepared.scratch_path().join("shared/to_a")).unwrap(),
+            "a"
+        );
+
+        // Chained escape across [[files]] entries is still refused.
+        let escape_dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(escape_dir.path().join("first")).unwrap();
+        std::fs::create_dir_all(escape_dir.path().join("second")).unwrap();
+        std::os::unix::fs::symlink("../second/hop", escape_dir.path().join("first/in")).unwrap();
+        std::os::unix::fs::symlink("../..", escape_dir.path().join("second/hop")).unwrap();
+        let bad_case = Case::parse(
+            "multi-bad",
+            escape_dir.path(),
+            "bucket = \"rote\"\nprivate = false\nprompt = \"hi\"\n\
+             [[files]]\nfrom = \"first\"\nto = \"first\"\n\
+             [[files]]\nfrom = \"second\"\nto = \"second\"\n\
+             [gate]\nkind = \"command\"\ncommand = \"true\"\n",
+        )
+        .unwrap();
+        assert!(prepare_case(&offer, &bad_case, Some(5)).is_err());
+
+        // Relative links into stripped node_modules/target stay inside scratch and succeed.
+        let proj = dir.path().join("proj");
+        std::fs::create_dir_all(proj.join("node_modules/.bin")).unwrap();
+        std::fs::write(proj.join("node_modules/.bin/tool"), "x").unwrap();
+        std::os::unix::fs::symlink("node_modules/.bin/tool", proj.join("tool")).unwrap();
+        std::fs::create_dir_all(proj.join("target/debug")).unwrap();
+        std::fs::write(proj.join("target/debug/bin"), "x").unwrap();
+        std::os::unix::fs::symlink("target/debug/bin", proj.join("bin")).unwrap();
+        let scratch = tempfile::tempdir().unwrap();
+        stage(
+            &FileSpec {
+                from: "proj".into(),
+                to: ".".into(),
+            },
+            dir.path(),
+            scratch.path(),
+        )
+        .unwrap();
+        assert!(scratch.path().join("tool").symlink_metadata().is_ok());
+        assert!(scratch.path().join("bin").symlink_metadata().is_ok());
+
+        // Single-file staging works standalone.
+        std::fs::write(dir.path().join("single.txt"), "hello").unwrap();
+        stage(
+            &FileSpec {
+                from: "single.txt".into(),
+                to: "single.txt".into(),
+            },
+            dir.path(),
+            scratch.path(),
+        )
+        .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(scratch.path().join("single.txt")).unwrap(),
+            "hello"
+        );
     }
 
     #[test]

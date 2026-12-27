@@ -9,8 +9,7 @@ mechanical gates, and the eval runner, extracted as its own library crate
 so `corbet-ai/cai` consumes it by Cargo instead of carrying it as a
 sub-crate. It ships only as a forge `.crate` package (`publish = false`
 toward crates.io); there is no binary. The `pool/` folder holds the probes
-that measure a FreeLLMAPI pool under load (`poolprobe`, `poolcache`); see
-`pool/README.md`.
+for a FreeLLMAPI pool (`poolprobe`, `poolcache`); see `pool/README.md`.
 
 ## API
 
@@ -32,7 +31,7 @@ that measure a FreeLLMAPI pool under load (`poolprobe`, `poolcache`); see
 
 - `cases/` — the seed cases (`decide-triage-20`,
   `rote-fix-duration`). Case material for private cases is named by env
-  var (`${CAI_MATERIAL}`), never inlined.
+  var (`${NAME}`), never inlined.
 - `results.jsonl` — historical eval records, append-only; never rewrite
   history rows.
 - The `rote-fix-duration/crate/` fixture is standalone and excluded from

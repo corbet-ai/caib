@@ -5,7 +5,7 @@
 # (a fresh random marker first, so the first call is cold), then one line: model, prompt tokens, cached tokens of call 2, share.
 # Costs two free calls per model; sends nothing private (the prefix is generated here). The pool key is fetched like fla-run does and lives only in
 # this process. The pool's Anthropic route (/v1/messages, the one Claude Code uses) drops the cache fields; this route keeps them, which is why the
-# probe uses it. "cached=n/a" means the provider reports no cache field at all; "rate-limited" means call 2 was refused.
+# probe uses it. "cached=n/a" means the provider reports no cache field at all; "rate-limited" means one of the two calls was refused.
 set -euo pipefail
 conf=${POOL_SETTINGS:-${XDG_CONFIG_HOME:-$HOME/.config}/cai/pool.sh}
 # shellcheck source=/dev/null
@@ -46,17 +46,21 @@ hdr = "authorization: Bearer %s\ncontent-type: application/json\n" % os.environ[
 prefix = f"Synthetic caching probe {secrets.token_hex(6)}. Reference list: " + " ".join(f"item{i} alpha beta gamma delta" for i in range(900))
 body = json.dumps({"model": model, "max_tokens": 16, "messages": [{"role": "system", "content": prefix}, {"role": "user", "content": "Reply with the single word ok."}]})
 res = []
-for _ in (1, 2):
+for n in (1, 2):
     r = subprocess.run(["curl", "-s", "-m", "90", "-H", "@-", "--data", body, f"{base}/v1/chat/completions"], input=hdr, capture_output=True, text=True)
     try:
         d = json.loads(r.stdout)
     except ValueError:
-        res.append(None); continue
-    u = d.get("usage") or {}
-    res.append((u.get("prompt_tokens"), (u.get("prompt_tokens_details") or {}).get("cached_tokens", u.get("prompt_cache_hit_tokens")), d.get("model")))
-    time.sleep(4)
-if res[1] is None or res[1][0] is None:
-    print(f"{model}: rate-limited or no answer on call 2")
+        d = None
+    u = (d.get("usage") or {}) if isinstance(d, dict) else {}
+    got = (u.get("prompt_tokens"), (u.get("prompt_tokens_details") or {}).get("cached_tokens", u.get("prompt_cache_hit_tokens")), d.get("model")) if isinstance(d, dict) else None
+    # Without an answer to call 1 nothing was cached yet: do not spend call 2.
+    if got is None or got[0] is None:
+        print(f"{model}: rate-limited or no answer on call {n}")
+        break
+    res.append(got)
+    if n == 1:
+        time.sleep(4)
 else:
     pt, ct, served = res[1]
     share = f"{ct / pt:.1%}" if ct is not None and pt else "n/a"

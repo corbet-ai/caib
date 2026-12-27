@@ -6,7 +6,7 @@ crate; the folder sits beside the crate and is not built by it.
 
 - `poolprobe [--jobs N] [--model ID[,ID...]] [--out FILE.jsonl] [--base URL]` — N tiny
   tool round trips started at the same moment (default 4), plus `/api/ping` sampled
-  during the run. Prints one summary line with ok counts and latencies, and one JSON
+  during the run. Prints a summary table with ok counts and latencies, and one JSON
   line per job in the `--out` file. Exit 0 whenever the probe ran; judge from the table.
   Without `--model`, set `POOLRUN_MODELS` to a models file (for example the one in
   `caif/pool`, `poolrun.models`); there is no models file beside the probes.
@@ -34,7 +34,7 @@ directly and have no `_COMMAND` form.
 
 | Variable | Meaning |
 |---|---|
-| `FLA_BASE_URL` | pool address, e.g. `https://freellmapi.example.com` (or `--base`) |
+| `FLA_BASE_URL` | pool address, e.g. `https://freellmapi.example.com` (or `--base` in `poolprobe`) |
 | `CLAUDE_FLA_EMAIL`, `CLAUDE_FLA_PASSWORD` | admin login used to fetch the pool key |
 | `POOLRUN_MODELS` | default models file (else `poolrun.models` beside the script) |
 | `POOL_SCRATCH_DIR` | scratch root for the default `--out` file (default `/tmp/claude-<uid>`) |
