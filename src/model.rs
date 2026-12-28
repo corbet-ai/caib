@@ -2,8 +2,6 @@
 //! `caih`, and plain-data views of an offer and of a parsed reply, which the `cai` root
 //! passes across.
 
-use std::fmt;
-
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 
@@ -19,38 +17,6 @@ pub enum BriefVia {
     FileArg,
 }
 
-/// Harness stdout format (mirror of `h/src/harness.rs::Output`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum OutputFormat {
-    /// Plain text on stdout; no token counts.
-    #[default]
-    Text,
-    /// Claude Code `--output-format json`: `result` and `usage`.
-    ClaudeJson,
-    /// `agy --output-format json`: `response` and `usage`.
-    AgyJson,
-    /// `opencode run --format json`: JSON event lines; usage/cost read when reported.
-    OpencodeJson,
-}
-
-impl OutputFormat {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            OutputFormat::Text => "text",
-            OutputFormat::ClaudeJson => "claude-json",
-            OutputFormat::AgyJson => "agy-json",
-            OutputFormat::OpencodeJson => "opencode-json",
-        }
-    }
-}
-
-impl fmt::Display for OutputFormat {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
-
 /// The only `Offer` fields `eval` reads, copied into a plain-data view.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OfferView {
@@ -59,7 +25,6 @@ pub struct OfferView {
     pub access_id: String,
     pub runnable: bool,
     pub argv: Vec<String>,
-    pub output: String,
     pub timeout_secs: u64,
     pub brief_via: BriefVia,
     pub zones: Vec<Zone>,
@@ -113,14 +78,4 @@ pub fn expand_argv_model_and_file(
         out.push(buf);
     }
     Ok(out)
-}
-
-/// Parse a harness output format string (same mapping as `eval.rs` today).
-pub fn parse_output_format(s: &str) -> OutputFormat {
-    match s {
-        "claude-json" => OutputFormat::ClaudeJson,
-        "agy-json" => OutputFormat::AgyJson,
-        "opencode-json" => OutputFormat::OpencodeJson,
-        _ => OutputFormat::Text,
-    }
 }

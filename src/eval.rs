@@ -57,8 +57,6 @@ pub fn write_brief_file(text: &str) -> Result<(tempfile::TempDir, PathBuf)> {
     Ok((dir, path))
 }
 
-pub use crate::model::parse_output_format;
-
 pub fn stage(spec: &FileSpec, case_dir: &Path, scratch: &Path) -> Result<()> {
     let from = expand_env(&spec.from)?;
     let from = if Path::new(&from).is_absolute() {
@@ -329,14 +327,13 @@ mod tests {
         }
     }
 
-    fn fake_offer(argv: Vec<String>, output: &str, zones: Vec<Zone>) -> OfferView {
+    fn fake_offer(argv: Vec<String>, zones: Vec<Zone>) -> OfferView {
         OfferView {
             account: "acc".into(),
             model: "m1".into(),
             access_id: "a".into(),
             runnable: true,
             argv,
-            output: output.into(),
             timeout_secs: 10,
             brief_via: BriefVia::Stdin,
             zones,
@@ -354,7 +351,7 @@ mod tests {
             "bucket = \"rote\"\nprivate = false\nprompt = \"SECRET_BRIEF_999\"\n[gate]\nkind = \"command\"\ncommand = \"true\"\n",
         )
         .unwrap();
-        let nonzero = fake_offer(vec!["true".into()], "text", vec![Zone::Public]);
+        let nonzero = fake_offer(vec!["true".into()], vec![Zone::Public]);
         let r1 = grade_outcome(
             &StubRunner,
             &nonzero,
@@ -385,7 +382,7 @@ mod tests {
         assert!(!json1.contains("dXNlcjpwYXNz"));
         assert!(!json1.contains("customtok"));
 
-        let obj_err = fake_offer(vec!["true".into()], "claude-json", vec![Zone::Public]);
+        let obj_err = fake_offer(vec!["true".into()], vec![Zone::Public]);
         let r2 = grade_outcome(
             &StubRunner,
             &obj_err,
@@ -415,7 +412,7 @@ mod tests {
         assert!(!json2.contains("dXNlcjpwYXNz"));
 
         // String-valued harness error carrying echoed brief + Basic auth must record only enum kind.
-        let str_err = fake_offer(vec!["true".into()], "agy-json", vec![Zone::Public]);
+        let str_err = fake_offer(vec!["true".into()], vec![Zone::Public]);
         let r3 = grade_outcome(
             &StubRunner,
             &str_err,
@@ -510,7 +507,7 @@ mod tests {
              [gate]\nkind = \"command\"\ncommand = \"true\"\n",
         )
         .unwrap();
-        let offer = fake_offer(vec!["true".into()], "text", vec![Zone::Public]);
+        let offer = fake_offer(vec!["true".into()], vec![Zone::Public]);
         let prepared = prepare_case(&offer, &case, Some(5)).unwrap();
         assert_eq!(
             std::fs::read_to_string(prepared.scratch_path().join("app/cfg")).unwrap(),
@@ -589,7 +586,7 @@ mod tests {
             "bucket = \"rote\"\nprivate = true\nprompt = \"hi\"\n[gate]\nkind = \"command\"\ncommand = \"true\"\n",
         )
         .unwrap();
-        let o = fake_offer(vec!["true".into()], "text", vec![Zone::Public]);
+        let o = fake_offer(vec!["true".into()], vec![Zone::Public]);
         assert!(prepare_case(&o, &case, Some(5)).is_err());
     }
 
