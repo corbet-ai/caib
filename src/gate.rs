@@ -95,7 +95,7 @@ pub fn grade_command(
 /// Like [`grade_command`], but runs the gate under `SignalGuard` + `ActivePgidGuard` so
 /// `SIGINT`/`SIGTERM` mid-gate is forwarded immediately to the gate's process group, kills
 /// the gate promptly instead of waiting out `timeout_secs`, and reports the interrupting
-/// signal so `cai run` journals the attempt and settles reservations unknown.
+/// signal so `cai job` journals the attempt and settles reservations unknown.
 pub fn grade_command_guarded(
     runner: &dyn GateRunner,
     command: &str,

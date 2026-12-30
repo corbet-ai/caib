@@ -1,4 +1,4 @@
-//! `cai eval`: prepare a known-answer case in a scratch copy and grade an admitted harness run.
+//! `cai test run`: prepare a known-answer case in a scratch copy and grade an admitted harness run.
 //!
 //! Security & integrity invariants:
 //! - No harness can be started from `caib` directly: harness execution happens strictly through
