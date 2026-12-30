@@ -1,4 +1,4 @@
-//! The known-answer test set: `b/cases/<id>/case.toml`.
+//! Test cases whose answer is known: a folder for each, `<id>/case.toml` and what it works on.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -154,12 +154,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_seed_case_loads() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("cases");
-        let all = load_all(&root).unwrap();
-        assert!(all.len() >= 2);
-        for c in &all {
-            c.prompt_text().unwrap();
+    fn cases_load_in_the_order_of_their_names_and_other_folders_are_none() {
+        let root = tempfile::tempdir().unwrap();
+        for (file, text) in [
+            (
+                "sort/case.toml",
+                "bucket = \"decide\"\nprivate = false\nprompt_file = \"prompt.md\"\n\
+                 [gate]\nkind = \"answers\"\nmin_right = 1\n[gate.key]\n1 = \"A\"\n",
+            ),
+            ("sort/prompt.md", "Sort them.\n"),
+            (
+                "fix/case.toml",
+                "bucket = \"act\"\nprivate = false\nprompt = \"Fix it.\"\n\
+                 [gate]\nkind = \"command\"\ncommand = \"true\"\n",
+            ),
+            ("notes/README.md", "No case.\n"),
+        ] {
+            let path = root.path().join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
         }
+        let all = load_all(root.path()).unwrap();
+        let read: Vec<(&str, String)> = all
+            .iter()
+            .map(|c| (c.id.as_str(), c.prompt_text().unwrap()))
+            .collect();
+        let expected = [("fix", "Fix it."), ("sort", "Sort them.\n")];
+        assert_eq!(read, expected.map(|(id, text)| (id, text.to_owned())));
     }
 }

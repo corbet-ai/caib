@@ -29,13 +29,11 @@ for a FreeLLMAPI pool (`poolprobe`, `poolcache`); see `pool/README.md`.
 
 ## Layout
 
-- `cases/` — the seed cases (`decide-triage-20`,
-  `rote-fix-duration`). Case material for private cases is named by env
-  var (`${NAME}`), never inlined.
+- The cases themselves come with the program: `cases/` in
+  [`cai`](https://git.corbet.ch/corbet-ai/cai). Material of a private case is
+  named by env var (`${NAME}`), never inlined.
 - `results.jsonl` — historical eval records, append-only; never rewrite
   history rows.
-- The `rote-fix-duration/crate/` fixture is standalone and excluded from
-  the workspace.
 
 ## Checks
 
