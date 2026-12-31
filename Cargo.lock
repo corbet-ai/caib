@@ -80,8 +80,8 @@ dependencies = [
 
 [[package]]
 name = "caih"
-version = "0.2.0"
-source = "git+https://git.corbet.ch/corbet-ai/caih.git?rev=1c73fa971358a054318877ad1a796ce348075f28#1c73fa971358a054318877ad1a796ce348075f28"
+version = "0.3.0"
+source = "git+https://git.corbet.ch/corbet-ai/caih.git?rev=ce69ece0cce3513c0e14bdf7cb7df6b32dc6b95d#ce69ece0cce3513c0e14bdf7cb7df6b32dc6b95d"
 dependencies = [
  "anyhow",
  "cfrgl",
@@ -95,7 +95,7 @@ dependencies = [
 [[package]]
 name = "caiz"
 version = "0.1.0"
-source = "git+https://git.corbet.ch/corbet-ai/caiz.git?rev=5f9fb220a82d9f6022be50e94272ab8482ca261b#5f9fb220a82d9f6022be50e94272ab8482ca261b"
+source = "git+https://git.corbet.ch/corbet-ai/caiz.git?rev=28369f87ff17aae1a62d4c4ef5c8d13fc88c6806#28369f87ff17aae1a62d4c4ef5c8d13fc88c6806"
 dependencies = [
  "anyhow",
  "clap",
